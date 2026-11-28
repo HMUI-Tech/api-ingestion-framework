@@ -1,0 +1,60 @@
+# Every source is described here. Adding a source = adding an entry, not writing code.
+defaults:
+  max_retries: 4
+  backoff_seconds: 1.0
+  lookback_days: 3          # re-read recent days so late corrections are picked up
+
+sources:
+  - name: ecb_fx_rates
+    description: Daily EUR reference rates from the European Central Bank (SDMX CSV)
+    url: https://data-api.ecb.europa.eu/service/data/EXR/D.USD+GBP+CHF+PLN.EUR.SP00.A
+    params: {format: csvdata, startPeriod: "{start}", endPeriod: "{end}"}
+    format: ecb_sdmx_csv
+    pagination: none
+    incremental_key: rate_date
+    initial_start: "2024-01-01"
+    target: fx_rates
+    primary_key: [rate_date, currency]
+    columns:
+      rate_date: {type: DATE, required: true}
+      currency: {type: VARCHAR, required: true}
+      rate: {type: "DECIMAL(18,6)", required: true}
+
+  - name: weather_daily
+    description: Daily weather for a construction site (Open-Meteo archive API, no key needed)
+    url: https://archive-api.open-meteo.com/v1/archive
+    params:
+      latitude: 50.05
+      longitude: 10.23
+      start_date: "{start}"
+      end_date: "{end}"
+      daily: temperature_2m_max,temperature_2m_min,precipitation_sum
+      timezone: Europe/Berlin
+    format: open_meteo_daily
+    pagination: none
+    incremental_key: weather_date
+    initial_start: "2024-01-01"
+    target: weather_daily
+    primary_key: [weather_date]
+    columns:
+      weather_date: {type: DATE, required: true}
+      temperature_2m_max: {type: DOUBLE, required: true}
+      temperature_2m_min: {type: DOUBLE, required: true}
+      precipitation_sum: {type: DOUBLE, required: false}
+
+  - name: crm_deals
+    description: Simulated SaaS CRM API (HubSpot-style) with cursor pagination and updated_at filtering
+    url: mock://crm/deals
+    params: {updated_after: "{start}", limit: 50}
+    format: json_records
+    pagination: cursor
+    incremental_key: updated_at
+    initial_start: "2024-01-01"
+    target: crm_deals
+    primary_key: [deal_id]
+    columns:
+      deal_id: {type: BIGINT, required: true}
+      deal_name: {type: VARCHAR, required: true}
+      stage: {type: VARCHAR, required: true}
+      amount_eur: {type: "DECIMAL(18,2)", required: false}
+      updated_at: {type: DATE, required: true}
